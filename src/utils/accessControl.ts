@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -5,6 +6,8 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  increment,
+  serverTimestamp,
   setDoc,
   writeBatch,
   type Firestore,
@@ -131,6 +134,54 @@ function isOfflineFirestoreError(err: unknown): boolean {
   );
 }
 
+const HUB_APP_NAMES: Record<string, string> = {
+  'app-charcuterie': "L'Affinoir (Charcuterie)",
+  'app-peche': 'App Pêche',
+  'app-voyage': 'App Voyage',
+  'budget-previsionnel': 'Budget Prévisionnel',
+  'cave-a-vin': 'La Cave à Vin',
+  'checklist-valise': 'Checklist Valise',
+  'livre-recettes': 'Livre de Recettes',
+  'suivi-chasse': 'Suivi Chasse',
+  'travaux-maison': 'Travaux Maison',
+  'mes-projets-ui': 'Mes Projets UI',
+};
+
+const recordedHubConnections = new Set<string>();
+
+async function recordHubConnection(
+  db: Firestore | null | undefined,
+  appId: string,
+  uid: string,
+  email: string,
+): Promise<void> {
+  if (!db || !appId || !uid || !email) return;
+  const key = `${uid}_${appId}`;
+  if (recordedHubConnections.has(key)) return;
+  recordedHubConnections.add(key);
+  try {
+    const authUser = getAuth().currentUser;
+    const payload: Record<string, unknown> = {
+      uid,
+      email: normalizeEmail(email),
+      appId: appId.slice(0, 60),
+      appName: (HUB_APP_NAMES[appId] || appId).slice(0, 80),
+      connectedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      connectionCount: increment(1),
+    };
+    const cleanName = authUser?.displayName?.trim();
+    if (cleanName) payload.displayName = cleanName.slice(0, 120);
+    const cleanPhoto = authUser?.photoURL?.trim();
+    if (cleanPhoto && /^https?:\/\//i.test(cleanPhoto) && cleanPhoto.length <= 500) {
+      payload.photoURL = cleanPhoto;
+    }
+    await setDoc(doc(db, 'hub_connections', key), payload, { merge: true });
+  } catch {
+    // Ignore connection logging errors
+  }
+}
+
 export async function resolveUserAccess(
   db: Firestore | null | undefined,
   appId: string,
@@ -227,6 +278,7 @@ export async function resolveUserAccess(
   if (uid) {
     if (status.hasAppAccess) {
       writeAuthCache(appId, uid, email, status);
+      void recordHubConnection(db, appId, uid, email);
     } else {
       clearAuthCache(appId);
     }

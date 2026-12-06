@@ -13,7 +13,6 @@ interface PhotosGalleryProps {
   photos: RoomPhoto[];
   onAddPhoto: (photo: RoomPhoto) => void;
   onDeletePhoto: (photoId: string) => void;
-  onOpenAISettings?: () => void;
   onAddSuggestedToPlan?: (item: SuggestedDecoItem, floorId: string) => void;
 }
 
@@ -29,7 +28,6 @@ export const PhotosGallery: React.FC<PhotosGalleryProps> = ({
   photos,
   onAddPhoto,
   onDeletePhoto,
-  onOpenAISettings,
   onAddSuggestedToPlan,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -318,7 +316,6 @@ export const PhotosGallery: React.FC<PhotosGalleryProps> = ({
       <AIHomeStagingModal
         photo={stagingPhoto}
         onClose={() => setStagingPhoto(null)}
-        onOpenSettings={() => onOpenAISettings?.()}
         onSaveSimulatedPhoto={(dataUrl, caption) => {
           if (!stagingPhoto) return;
           onAddPhoto({

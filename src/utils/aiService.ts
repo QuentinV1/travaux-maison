@@ -129,10 +129,13 @@ function stripDataUrlPrefix(dataUrl: string): { mimeType: string; base64: string
 }
 
 async function callGeminiTextOrJson(
-  apiKey: string,
   parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>,
   expectJson = true
 ): Promise<string> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Mode hors-ligne : une connexion Internet est requise pour l’assistant IA Gemini.');
+  }
+
   const aiModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
   let lastError = 'Erreur inconnue';
 
@@ -168,45 +171,11 @@ async function callGeminiTextOrJson(
     lastError = err instanceof Error ? err.message : String(err);
   }
 
-  if (apiKey.trim()) {
-    for (const model of aiModels) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-        const body: Record<string, unknown> = {
-          contents: [{ parts }],
-        };
-        if (expectJson) {
-          body.generationConfig = { responseMimeType: 'application/json' };
-        }
-
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          lastError = (errData as { error?: { message?: string } })?.error?.message || `HTTP ${res.status}`;
-          continue;
-        }
-
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof text === 'string' && text.trim().length > 0) {
-          return text;
-        }
-        lastError = 'Réponse vide de Gemini';
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-      }
-    }
-  }
   throw new Error(lastError);
 }
 
-export async function testGeminiConnection(apiKey: string): Promise<boolean> {
-  const res = await callGeminiTextOrJson(apiKey, [{ text: 'Réponds uniquement OK.' }], false);
+export async function testGeminiConnection(): Promise<boolean> {
+  const res = await callGeminiTextOrJson([{ text: 'Réponds uniquement OK.' }], false);
   return res.toLowerCase().includes('ok') || res.length > 0;
 }
 
@@ -562,7 +531,6 @@ export function parseExternalAIPlanJson(
 }
 
 export async function generateFloorPlanFromImage(
-  apiKey: string,
   imageDataUrl: string,
   optionsOrWidthM?: number | AIPlanGenerationOptions
 ): Promise<GeneratedFloorPlanData> {
@@ -588,7 +556,6 @@ ${scaleHint}
 ${thickHint}`;
 
   const raw = await callGeminiTextOrJson(
-    apiKey,
     [
       { text: prompt },
       { inline_data: { mime_type: mimeType, data: base64 } },
@@ -599,7 +566,6 @@ ${thickHint}`;
 }
 
 export async function generateFloorPlanFromText(
-  apiKey: string,
   description: string,
   options?: AIPlanGenerationOptions
 ): Promise<GeneratedFloorPlanData> {
@@ -612,65 +578,8 @@ Crée un plan 2D réaliste, fonctionnel et parfaitement aligné (murs extérieur
 "${description}"
 ${thickHint}`;
 
-  const raw = await callGeminiTextOrJson(apiKey, [{ text: prompt }], true);
+  const raw = await callGeminiTextOrJson([{ text: prompt }], true);
   return normalizeGeneratedPlan(raw, opts);
-}
-
-async function tryGenerateImageWithGemini(
-  apiKey: string,
-  imageBase64: string,
-  mimeType: string,
-  style: string,
-  customPrompt: string
-): Promise<{ dataUrl?: string; note?: string }> {
-  const imageModels = [
-    'gemini-2.0-flash-preview-image-generation',
-    'gemini-2.0-flash-exp-image-generation',
-    'gemini-3.1-flash-image',
-  ];
-  const prompt = `Transforme cette vue/photo d'intérieur en un rendu architectural photoréaliste de style "${style}".
-Conserve impérativement l'architecture existante (murs, ouvertures, perspective, volumes).
-${customPrompt ? `Consignes supplémentaires : ${customPrompt}` : ''}
-Rendu lumineux, réaliste, matériaux détaillés, ombres naturelles d'un magazine d'architecture.`;
-
-  if (apiKey.trim()) {
-    for (const model of imageModels) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: mimeType, data: imageBase64 } },
-                ],
-              },
-            ],
-            generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
-          }),
-        });
-        if (!res.ok) continue;
-        const data = await res.json();
-        const parts = data?.candidates?.[0]?.content?.parts ?? [];
-        for (const p of parts) {
-          const inline = p.inlineData || p.inline_data;
-          if (inline?.data) {
-            const outMime = inline.mimeType || inline.mime_type || 'image/png';
-            return { dataUrl: `data:${outMime};base64,${inline.data}` };
-          }
-        }
-      } catch {
-        // try next model
-      }
-    }
-  }
-
-  return {
-    note: 'Rendu image direct non disponible sur ce palier API gratuit ; fiche déco & liste shopping générées avec succès.',
-  };
 }
 
 async function blobToDataUrl(blob: Blob): Promise<string> {
@@ -683,52 +592,32 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 export async function generateRealisticRenderFrom3DView(
-  apiKey: string,
-  viewDataUrl: string,
   promptText: string,
   roomName?: string
-): Promise<{ dataUrl?: string; note: string; method: 'gemini' | 'pollinations' | 'none' }> {
-  const { mimeType, base64 } = stripDataUrlPrefix(viewDataUrl);
-  const styleLabel = roomName ? `Intérieur ${roomName}` : 'Intérieur maison';
-
-  if (apiKey.trim()) {
-    const geminiRes = await tryGenerateImageWithGemini(
-      apiKey,
-      base64,
-      mimeType,
-      styleLabel,
-      promptText || 'Rendu photographique réaliste, lumière du jour douce, matériaux naturels haute définition'
-    );
-    if (geminiRes.dataUrl) {
-      return {
-        dataUrl: geminiRes.dataUrl,
-        note: 'Rendu photoréaliste généré via Gemini Image à partir de votre caméra 3D.',
-        method: 'gemini',
-      };
-    }
-  }
-
+): Promise<{ dataUrl?: string; note: string; method: 'pollinations' | 'none' }> {
   // Fallback gratuit sans clé (Pollinations.ai Flux)
-  try {
-    const englishHint = `Photorealistic interior architecture photograph of ${roomName || 'modern house room'}, ${promptText || 'warm oak herringbone parquet, limewashed walls, natural daylight, editorial design magazine, 8k, no text'}`;
-    const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(englishHint)}?width=1024&height=640&model=flux&nologo=true`;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 28000);
-    const res = await fetch(pollinationsUrl, { signal: controller.signal });
-    window.clearTimeout(timer);
-    if (res.ok) {
-      const blob = await res.blob();
-      if (blob.size > 2000) {
-        const dataUrl = await blobToDataUrl(blob);
-        return {
-          dataUrl,
-          note: 'Rendu d’inspiration généré gratuitement via Pollinations (Flux). Pour garder la géométrie exacte à 100%, utilisez le Pack Google Flow.',
-          method: 'pollinations',
-        };
+  if (typeof navigator === 'undefined' || navigator.onLine) {
+    try {
+      const englishHint = `Photorealistic interior architecture photograph of ${roomName || 'modern house room'}, ${promptText || 'warm oak herringbone parquet, limewashed walls, natural daylight, editorial design magazine, 8k, no text'}`;
+      const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(englishHint)}?width=1024&height=640&model=flux&nologo=true`;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 28000);
+      const res = await fetch(pollinationsUrl, { signal: controller.signal });
+      window.clearTimeout(timer);
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob.size > 2000) {
+          const dataUrl = await blobToDataUrl(blob);
+          return {
+            dataUrl,
+            note: 'Rendu d’inspiration généré gratuitement via Pollinations (Flux). Pour garder la géométrie exacte à 100%, utilisez le Pack Google Flow.',
+            method: 'pollinations',
+          };
+        }
       }
+    } catch {
+      // fallback failed
     }
-  } catch {
-    // fallback failed
   }
 
   return {
@@ -841,7 +730,6 @@ function apply3DStyleHeuristic(floor: Floor, promptText: string): { updatedFloor
 }
 
 export async function apply3DStyleFromPrompt(
-  apiKey: string,
   floor: Floor,
   promptText: string
 ): Promise<{ updatedFloor: Floor; summary: string }> {
@@ -875,7 +763,7 @@ Réponds en JSON strict :
 }`;
 
   try {
-    const raw = await callGeminiTextOrJson(apiKey, [{ text: prompt }], true);
+    const raw = await callGeminiTextOrJson([{ text: prompt }], true);
     const parsed = JSON.parse(extractJsonObject(raw)) as {
       summary?: string;
       walls?: Array<{ id: string; colorFront?: string; colorBack?: string; materialFront?: WallMaterial; materialBack?: WallMaterial }>;
@@ -935,7 +823,6 @@ Réponds en JSON strict :
 }
 
 export async function analyzeAndStageRoomPhoto(
-  apiKey: string,
   imageDataUrl: string,
   style: string,
   customPrompt: string
@@ -969,28 +856,22 @@ Réponds en JSON strict avec ce schéma :
 }
 Propose entre 3 et 6 articles concrets (meubles, luminaires, revêtements) que l'on peut chercher chez Leroy Merlin, Maisons du Monde, Castorama ou Brico Dépôt.`;
 
-  const [rawJson, imgResult] = await Promise.all([
-    callGeminiTextOrJson(
-      apiKey,
-      [
-        { text: analysisPrompt },
-        { inline_data: { mime_type: mimeType, data: base64 } },
-      ],
-      true
-    ),
-    tryGenerateImageWithGemini(apiKey, base64, mimeType, style, customPrompt),
-  ]);
+  const rawJson = await callGeminiTextOrJson(
+    [
+      { text: analysisPrompt },
+      { inline_data: { mime_type: mimeType, data: base64 } },
+    ],
+    true
+  );
 
-  const cleanText = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  const parsed = JSON.parse(cleanText) as Partial<HomeStagingResult>;
+  const parsed = JSON.parse(extractJsonObject(rawJson)) as Partial<HomeStagingResult>;
 
   return {
     analysis: parsed.analysis || 'Proposition d’aménagement générée.',
     palette: Array.isArray(parsed.palette) ? parsed.palette : [],
     materials: Array.isArray(parsed.materials) ? parsed.materials : [],
     suggestedItems: Array.isArray(parsed.suggestedItems) ? parsed.suggestedItems : [],
-    generatedImageDataUrl: imgResult.dataUrl,
-    imageGenerationNote: imgResult.note,
+    imageGenerationNote: 'Fiche déco, palette, matériaux et liste shopping générées via Gemini (Firebase AI Logic).',
   };
 }
 
@@ -1164,7 +1045,6 @@ async function fetchUrlMetadata(url: string): Promise<{ title?: string; descript
 }
 
 export async function extractWebProduct(
-  apiKey: string,
   urlOrText: string,
   pastedImageDataUrl?: string
 ): Promise<ExtractedWebProduct> {
@@ -1207,7 +1087,7 @@ Estime des dimensions et matériau réalistes en cm si non précisés.`;
       const { mimeType, base64 } = stripDataUrlPrefix(pastedImageDataUrl);
       parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
     }
-    const raw = await callGeminiTextOrJson(apiKey, parts, true);
+    const raw = await callGeminiTextOrJson(parts, true);
     const parsed = JSON.parse(extractJsonObject(raw)) as Partial<ExtractedWebProduct>;
     return {
       label: parsed.label?.trim() || fallback.label,

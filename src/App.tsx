@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { User } from 'firebase/auth';
 import {
-  Home,
   Map,
   CheckSquare,
   Camera,
@@ -46,12 +45,13 @@ import { WebCatalogModal } from './components/WebCatalogModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { AuthGateScreen } from './components/AuthGateScreen';
+import { AppLogo } from './components/AppLogo';
 import {
   clearAuthCache,
   resolveUserAccess,
   type AccessStatus,
 } from './utils/accessControl';
-import { hasGeminiKey, loadAppSettings, saveAppSettings } from './utils/settings';
+import { loadAppSettings, saveAppSettings } from './utils/settings';
 import { useEscapeKey } from './utils/useEscapeKey';
 import type { ExtractedWebProduct, SuggestedDecoItem } from './utils/aiService';
 import {
@@ -100,7 +100,6 @@ export function App() {
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const houseMenuRef = useRef<HTMLDivElement>(null);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
-  const [aiReady, setAiReady] = useState(() => hasGeminiKey());
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authResolved, setAuthResolved] = useState(false);
   const [accessStatus, setAccessStatus] = useState<AccessStatus | null>(null);
@@ -1023,9 +1022,7 @@ export function App() {
             className="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors min-h-[40px] max-w-[210px] sm:max-w-[260px]"
             title="Changer ou gérer la maison"
           >
-            <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Home className="w-4 h-4" />
-            </div>
+            <AppLogo className="w-8 h-8 shrink-0 shadow-xs" />
             <div className="text-left min-w-0">
               <div className="text-sm font-bold text-slate-900 truncate leading-tight">
                 {activeHouse?.name ?? 'MaMaison'}
@@ -1182,12 +1179,10 @@ export function App() {
               }`}
             >
               <Settings className="w-4 h-4" />
-              {aiReady && (
-                <span
-                  className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-violet-500"
-                  aria-hidden="true"
-                />
-              )}
+              <span
+                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-violet-500"
+                aria-hidden="true"
+              />
             </button>
 
             {showSettingsMenu && (
@@ -1212,14 +1207,8 @@ export function App() {
                       <Sparkles className="w-4 h-4 text-violet-600" />
                       Assistant IA (Gemini)
                     </span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        aiReady
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {aiReady ? 'Actif' : 'Off'}
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                      Actif
                     </span>
                   </button>
                 </div>
@@ -1272,7 +1261,10 @@ export function App() {
                 </div>
 
                 <div className="mt-1.5 pt-1.5 border-t border-slate-100 px-3 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>MaMaison</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
+                    <AppLogo className="w-4 h-4 shrink-0" />
+                    MaMaison
+                  </span>
                   <span>v{APP_VERSION}</span>
                 </div>
               </div>
@@ -1316,7 +1308,7 @@ export function App() {
         {!activeHouse && (
           <div className="h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50">
             <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <Home className="w-10 h-10 text-indigo-600 mx-auto mb-3" />
+              <AppLogo className="w-12 h-12 mx-auto mb-3 shadow-sm" />
               <h2 className="text-lg font-bold text-slate-900">Aucune maison enregistrée</h2>
               <p className="mt-1 text-sm text-slate-600">
                 Créez votre première maison ou importez une sauvegarde JSON pour commencer.
@@ -1351,7 +1343,6 @@ export function App() {
             onRenameFloor={handleRenameFloor}
             onDeleteFloor={handleDeleteFloor}
             onReorderFloor={handleReorderFloor}
-            onOpenAISettings={() => setShowAISettingsModal(true)}
             onAddShoppingItemFromWeb={handleAddShoppingItemFromWeb}
           />
         )}
@@ -1438,7 +1429,6 @@ export function App() {
             photos={photos}
             onAddPhoto={(p) => db.photos.add(p)}
             onDeletePhoto={(id) => db.photos.delete(id)}
-            onOpenAISettings={() => setShowAISettingsModal(true)}
             onAddSuggestedToPlan={handleAddSuggestedToPlan}
           />
         )}
@@ -1457,7 +1447,6 @@ export function App() {
                 activeFloorId={activeFloorId}
                 onSelectFloor={setActiveFloorId}
                 onUpdateFloor={(updated) => db.floors.put(updated)}
-                onOpenAISettings={() => setShowAISettingsModal(true)}
                 onOpenWebCatalog={() => setShowWebCatalogFrom3D(true)}
               />
             </React.Suspense>
@@ -1587,7 +1576,6 @@ export function App() {
         isOpen={showAISettingsModal}
         onClose={() => setShowAISettingsModal(false)}
         onSaved={() => {
-          setAiReady(hasGeminiKey());
           if (firebaseUser) {
             void saveUserSettingsToFirestore(loadAppSettings()).catch(() => {});
           }

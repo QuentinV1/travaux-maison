@@ -24,7 +24,6 @@ import {
   apply3DStyleFromPrompt,
   generateRealisticRenderFrom3DView,
 } from '../utils/aiService';
-import { loadAppSettings } from '../utils/settings';
 import { FLOOR_MATERIAL_LABELS, WALL_MATERIAL_LABELS } from '../data/furnitureCatalog';
 import { useEscapeKey } from '../utils/useEscapeKey';
 
@@ -34,7 +33,6 @@ interface Studio3DExportAIModalProps {
   initialRoomName?: string;
   onClose: () => void;
   onUpdateFloor: (updated: Floor) => void;
-  onOpenAISettings?: () => void;
   onCaptureCanvasView: () => string | null;
   onCaptureDepthView: () => string | null;
   onGetModelRoot: () => THREE.Object3D | null;
@@ -74,7 +72,6 @@ export const Studio3DExportAIModal: React.FC<Studio3DExportAIModalProps> = ({
   initialRoomName,
   onClose,
   onUpdateFloor,
-  onOpenAISettings,
   onCaptureCanvasView,
   onCaptureDepthView,
   onGetModelRoot,
@@ -147,9 +144,6 @@ export const Studio3DExportAIModal: React.FC<Studio3DExportAIModalProps> = ({
 
   if (!isOpen) return null;
 
-  const { geminiApiKey } = loadAppSettings();
-  const hasGeminiKey = geminiApiKey.trim().length > 10;
-
   const handleApply3DStyle = async () => {
     if (!stylePrompt.trim()) return;
     setApplyingStyle(true);
@@ -157,7 +151,6 @@ export const Studio3DExportAIModal: React.FC<Studio3DExportAIModalProps> = ({
     setErrorBanner(null);
     try {
       const { updatedFloor, summary } = await apply3DStyleFromPrompt(
-        geminiApiKey,
         floor,
         stylePrompt.trim()
       );
@@ -183,8 +176,6 @@ export const Studio3DExportAIModal: React.FC<Studio3DExportAIModalProps> = ({
     try {
       const room = floor.rooms.find((r) => r.id === targetRoomId);
       const res = await generateRealisticRenderFrom3DView(
-        geminiApiKey,
-        viewUrl,
         renderPrompt.trim(),
         room?.name
       );
@@ -411,26 +402,6 @@ export const Studio3DExportAIModal: React.FC<Studio3DExportAIModalProps> = ({
 
           {tab === 'ai' && (
             <div className="space-y-4">
-              {!hasGeminiKey && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs text-amber-900">
-                  <span>
-                    Mode gratuit sans clé actif (moteur déco local + Pollinations Flux). Ajoutez une clé Gemini pour fidélité maximale.
-                  </span>
-                  {onOpenAISettings && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenAISettings();
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-amber-600 text-white font-semibold shrink-0"
-                    >
-                      Clé Gemini
-                    </button>
-                  )}
-                </div>
-              )}
-
               {/* Block A: Apply 3D Style directly to walls/floors/furniture */}
               <div className="border border-slate-200 rounded-2xl p-4 space-y-3 bg-slate-50/70">
                 <div className="flex items-center justify-between">

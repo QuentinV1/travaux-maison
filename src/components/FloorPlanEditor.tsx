@@ -95,7 +95,6 @@ interface FloorPlanEditorProps {
   onRenameFloor: (floorId: string, newName: string) => void;
   onDeleteFloor: (floorId: string) => void;
   onReorderFloor: (floorId: string, direction: 'left' | 'right') => void;
-  onOpenAISettings?: () => void;
   onAddShoppingItemFromWeb?: (product: ExtractedWebProduct, floorName: string) => void;
 }
 
@@ -150,7 +149,6 @@ export const FloorPlanEditor: React.FC<FloorPlanEditorProps> = ({
   onRenameFloor,
   onDeleteFloor,
   onReorderFloor,
-  onOpenAISettings,
   onAddShoppingItemFromWeb,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -4091,7 +4089,6 @@ export const FloorPlanEditor: React.FC<FloorPlanEditorProps> = ({
           isOpen={showAIPlanModal}
           currentFloor={floor}
           onClose={() => setShowAIPlanModal(false)}
-          onOpenSettings={() => onOpenAISettings?.()}
           onApplyPlan={applyGeneratedAIPlan}
         />
 

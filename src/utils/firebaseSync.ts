@@ -582,7 +582,7 @@ export async function saveUserSettingsToFirestore(settings: AppSettings): Promis
   const now = Timestamp.now();
   const createdAt = existing.exists() && existing.data()?.createdAt ? existing.data().createdAt : now;
 
-  // On ne pousse jamais la clé API Gemini privée dans le cloud, uniquement comfyUiUrl
+  // Synchronisation des préférences utilisateur (comfyUiUrl)
   await setDoc(ref, {
     createdAt,
     updatedAt: now,

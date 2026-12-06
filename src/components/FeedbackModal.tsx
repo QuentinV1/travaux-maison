@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp, type Firestore } from 'firebase/firestore';
 import { Bug, CheckCircle2, Clock, Lightbulb, MessageSquarePlus, Send, X } from 'lucide-react';
+import { installAutoErrorReporter, syncAutoBugToFirestore } from '../lib/autoErrorReporter';
 
 export type FeedbackType = 'evolution' | 'bug';
 
@@ -12,6 +13,8 @@ interface LocalFeedbackItem {
   createdAt: string;
   synced: boolean;
   context?: string;
+  tags?: string[];
+  fingerprint?: string;
 }
 
 interface FeedbackModalProps {
@@ -52,6 +55,25 @@ export function FeedbackModal({ open, user, db, context, onClose }: FeedbackModa
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [history, setHistory] = useState<LocalFeedbackItem[]>(() => loadLocalFeedbacks());
+  const dbRef = useRef(db);
+  const userRef = useRef(user);
+  const contextRef = useRef(context);
+  dbRef.current = db;
+  userRef.current = user;
+  contextRef.current = context;
+
+  useEffect(() => {
+    const reporter = installAutoErrorReporter({
+      appId: APP_ID,
+      appName: APP_NAME,
+      storageKey: STORAGE_KEY,
+      getDb: () => dbRef.current,
+      getUser: () => userRef.current,
+      getContext: () => contextRef.current || '',
+      onLocalChange: () => setHistory(loadLocalFeedbacks()),
+    });
+    return () => reporter.uninstall();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +89,7 @@ export function FeedbackModal({ open, user, db, context, onClose }: FeedbackModa
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!open || !db || !user || !user.emailVerified || !user.email || !navigator.onLine) return;
+    if (!db || !user || !user.email || !navigator.onLine) return;
     const items = loadLocalFeedbacks();
     const pending = items.filter((item) => !item.synced);
     if (pending.length === 0) return;
@@ -78,19 +100,31 @@ export function FeedbackModal({ open, user, db, context, onClose }: FeedbackModa
       for (const item of pending) {
         if (cancelled) break;
         try {
-          await addDoc(collection(db, 'hub_feedbacks'), {
-            appId: APP_ID,
-            appName: APP_NAME,
-            type: item.type,
-            comment: item.comment.slice(0, 2000),
-            status: 'open',
-            authorUid: user.uid,
-            authorEmail: (user.email || '').trim().toLowerCase(),
-            authorName: (user.displayName || '').trim().slice(0, 80),
-            context: (item.context || '').slice(0, 300),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+          if (item.fingerprint && item.tags?.includes('auto')) {
+            await syncAutoBugToFirestore({
+              db,
+              user,
+              appId: APP_ID,
+              appName: APP_NAME,
+              comment: item.comment,
+              context: item.context,
+              fingerprint: item.fingerprint,
+            });
+          } else {
+            await addDoc(collection(db, 'hub_feedbacks'), {
+              appId: APP_ID,
+              appName: APP_NAME,
+              type: item.type,
+              comment: item.comment.slice(0, 2000),
+              status: 'open',
+              authorUid: user.uid,
+              authorEmail: (user.email || '').trim().toLowerCase(),
+              authorName: (user.displayName || '').trim().slice(0, 80),
+              context: (item.context || '').slice(0, 300),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
           const idx = updated.findIndex((x) => x.id === item.id);
           if (idx >= 0) updated[idx] = { ...updated[idx], synced: true };
         } catch {
@@ -283,6 +317,11 @@ export function FeedbackModal({ open, user, db, context, onClose }: FeedbackModa
                     >
                       {item.type === 'bug' ? <Bug className="h-3 w-3" /> : <Lightbulb className="h-3 w-3" />}
                       {item.type === 'bug' ? 'Bug' : 'Évolution'}
+                      {item.tags?.includes('auto') && (
+                        <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          auto
+                        </span>
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       {item.synced ? (

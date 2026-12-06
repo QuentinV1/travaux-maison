@@ -194,7 +194,6 @@ export interface FurnitureItem {
 }
 
 export interface AppSettings {
-  geminiApiKey: string;
   comfyUiUrl?: string;
 }
 

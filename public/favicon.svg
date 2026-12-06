@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mamaison-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#0c4a6e" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <clipPath id="mamaison-clip">
+      <rect width="64" height="64" rx="16" />
+    </clipPath>
+  </defs>
+
+  <rect width="64" height="64" rx="16" fill="url(#mamaison-bg)" />
+
+  <g clip-path="url(#mamaison-clip)" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1">
+    <path d="M16 0V64M32 0V64M48 0V64M0 16H64M0 32H64M0 48H64" />
+  </g>
+
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5" />
+
+  <rect x="19.5" y="30" width="12.5" height="17.5" rx="1.5" fill="#38bdf8" fill-opacity="0.24" />
+  <path d="M32 47.5V35.5M18.5 39H26.5" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="36" y="34" width="6.5" height="6.5" rx="1.6" fill="#fbbf24" />
+  <path d="M18 29.5V48H46V29.5" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M11 30.5L32 13.5L53 30.5" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

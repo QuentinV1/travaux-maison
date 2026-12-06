@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, X, CheckCircle2, AlertCircle, KeyRound, ExternalLink, Loader2, LayoutGrid } from 'lucide-react';
+import { Sparkles, X, CheckCircle2, AlertCircle, ExternalLink, Loader2, LayoutGrid } from 'lucide-react';
 import { loadAppSettings, saveAppSettings } from '../utils/settings';
 import { testGeminiConnection } from '../utils/aiService';
 import { useEscapeKey } from '../utils/useEscapeKey';
@@ -12,7 +12,6 @@ interface AISettingsModalProps {
 
 export const AISettingsModal: React.FC<AISettingsModalProps> = ({ isOpen, onClose, onSaved }) => {
   const initial = loadAppSettings();
-  const [geminiApiKey, setGeminiApiKey] = useState(initial.geminiApiKey);
   const [comfyUiUrl, setComfyUiUrl] = useState(initial.comfyUiUrl || '');
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -31,7 +30,6 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ isOpen, onClos
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     saveAppSettings({
-      geminiApiKey: geminiApiKey.trim(),
       comfyUiUrl: comfyUiUrl.trim(),
     });
     onSaved();
@@ -42,7 +40,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ isOpen, onClos
     setTesting(true);
     setTestResult(null);
     try {
-      const ok = await testGeminiConnection(geminiApiKey);
+      const ok = await testGeminiConnection();
       setTestResult(
         ok
           ? { ok: true, message: 'Connexion Firebase AI Logic (Gemini) réussie !' }
@@ -81,45 +79,24 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ isOpen, onClos
         </div>
 
         <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-          <div className="bg-violet-50 border border-violet-200 rounded-2xl p-3.5 text-xs text-violet-900 space-y-1.5">
-            <p className="font-semibold">Comment obtenir une clé Gemini gratuite ?</p>
-            <p>
-              Google propose un palier <strong>100 % gratuit</strong> via Google AI Studio. Votre clé reste
-              strictement sur votre appareil et n’est envoyée qu’aux serveurs Google lors de vos demandes IA.
-            </p>
-            <a
-              href="https://aistudio.google.com/apikey"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline pt-0.5"
-            >
-              Créer ma clé gratuite sur Google AI Studio <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-violet-600" />
-              Clé API Google Gemini
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="password"
-                maxLength={200}
-                value={geminiApiKey}
-                onChange={(e) => setGeminiApiKey(e.target.value)}
-                placeholder="AIzaSy..."
-                className="flex-1 min-w-0 px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
-              <button
-                type="button"
-                onClick={handleTest}
-                disabled={testing}
-                className="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1.5 min-h-[42px]"
-              >
-                {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Tester'}
-              </button>
+          <div className="bg-violet-50 border border-violet-200 rounded-2xl p-3.5 text-xs text-violet-900 space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-semibold">Gemini AI est intégré et prêt à l’emploi</p>
+                <p>
+                  L’assistant IA fonctionne automatiquement via <strong>Firebase AI Logic</strong> (
+                  <code>quentin-apps-hub</code>, 100 % gratuit) — aucune clé API à configurer.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={testing}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-violet-100/70 text-violet-800 border border-violet-200 inline-flex items-center gap-1.5"
+            >
+              {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Tester la connexion IA'}
+            </button>
           </div>
 
           {testResult && (

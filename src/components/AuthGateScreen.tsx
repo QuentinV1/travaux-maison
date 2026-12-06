@@ -4,7 +4,6 @@ import {
   Box,
   CheckCircle2,
   ClipboardList,
-  Home,
   LogIn,
   LogOut,
   Mail,
@@ -21,6 +20,7 @@ import {
   signInWithEmail,
   signInWithGoogle,
 } from '../utils/firebaseSync';
+import { AppLogo } from './AppLogo';
 
 export interface AuthGateScreenProps {
   mode: 'loading' | 'unauthenticated' | 'unauthorized';
@@ -129,9 +129,7 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
         <div className="relative flex flex-col justify-between bg-gradient-to-br from-slate-950 via-sky-950 to-sky-700 p-7 text-white lg:col-span-6 lg:p-10">
           <div className="space-y-6">
             <div className="inline-flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur-xs">
-                <Home className="h-6 w-6 text-white" />
-              </div>
+              <AppLogo className="h-11 w-11 shrink-0 rounded-2xl shadow-md ring-1 ring-white/25" />
               <div>
                 <p className="text-xl font-extrabold tracking-tight">Travaux Maison</p>
                 <p className="text-xs text-sky-100/80">Plans 2D/3D, Chantier &amp; Entretien</p>

@@ -21,7 +21,6 @@ import {
   FURNITURE_VARIANTS_BY_TYPE,
 } from '../data/furnitureCatalog';
 import { extractWebProduct, PARTNER_STORES, type ExtractedWebProduct } from '../utils/aiService';
-import { loadAppSettings } from '../utils/settings';
 import { removeImageBackground } from '../utils/textures3d';
 import { useEscapeKey } from '../utils/useEscapeKey';
 
@@ -171,9 +170,7 @@ export const WebCatalogModal: React.FC<WebCatalogModalProps> = ({
     setExtracting(true);
     setCutoutNote(null);
     try {
-      const { geminiApiKey } = loadAppSettings();
       const extracted = await extractWebProduct(
-        geminiApiKey,
         urlOrPaste.trim(),
         draft.imageUrl
       );

@@ -17,7 +17,6 @@ import {
   Upload,
 } from 'lucide-react';
 import type { Floor } from '../types';
-import { loadAppSettings } from '../utils/settings';
 import {
   buildExternal2DArchitectPrompt,
   generateFloorPlanFromImage,
@@ -33,7 +32,6 @@ interface AIPlanGeneratorModalProps {
   isOpen: boolean;
   currentFloor?: Floor;
   onClose: () => void;
-  onOpenSettings: () => void;
   onApplyPlan: (data: GeneratedFloorPlanData, mode: 'replace' | 'append') => void;
 }
 
@@ -41,7 +39,6 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
   isOpen,
   currentFloor,
   onClose,
-  onOpenSettings,
   onApplyPlan,
 }) => {
   useEscapeKey(isOpen, onClose);
@@ -60,9 +57,6 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
-
-  const settings = loadAppSettings();
-  const hasKey = settings.geminiApiKey.trim().length > 10;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,10 +110,6 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
       handleLoadExternalJson();
       return;
     }
-    if (!hasKey) {
-      setError('Veuillez d’abord renseigner votre clé API Gemini gratuite dans les réglages IA.');
-      return;
-    }
     setLoading(true);
     setError(null);
     setResult(null);
@@ -132,7 +122,7 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
           return;
         }
         const widthNum = Number.parseFloat(hintWidthM.replace(',', '.'));
-        const data = await generateFloorPlanFromImage(settings.geminiApiKey, imageDataUrl, {
+        const data = await generateFloorPlanFromImage(imageDataUrl, {
           hintWidthM: Number.isFinite(widthNum) && widthNum > 0 ? widthNum : undefined,
           extThicknessCm,
           intThicknessCm,
@@ -144,7 +134,7 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
           setLoading(false);
           return;
         }
-        const data = await generateFloorPlanFromText(settings.geminiApiKey, description.trim(), {
+        const data = await generateFloorPlanFromText(description.trim(), {
           extThicknessCm,
           intThicknessCm,
         });
@@ -192,24 +182,6 @@ export const AIPlanGeneratorModal: React.FC<AIPlanGeneratorModalProps> = ({
 
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-4">
-          {!hasKey && tab !== 'external' && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <div className="text-xs text-amber-900">
-                <strong>Clé API Gemini optionnelle :</strong> Ajoutez votre clé pour l’analyse en un clic, ou utilisez l’onglet gratuit <strong>IA Externe</strong>.
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenSettings();
-                }}
-                className="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 shrink-0"
-              >
-                Configurer
-              </button>
-            </div>
-          )}
-
           {/* Tabs */}
           <div className="grid grid-cols-3 gap-2 bg-slate-100 p-1 rounded-2xl">
             <button

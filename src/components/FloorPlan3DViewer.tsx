@@ -71,7 +71,6 @@ interface FloorPlan3DViewerProps {
   onSelectFloor: (floorId: string) => void;
   onUpdateFloor?: (updated: Floor) => void;
   onOpenWebCatalog?: () => void;
-  onOpenAISettings?: () => void;
 }
 
 type ViewScope = 'current' | 'all';
@@ -106,7 +105,6 @@ export const FloorPlan3DViewer: React.FC<FloorPlan3DViewerProps> = ({
   onSelectFloor,
   onUpdateFloor,
   onOpenWebCatalog,
-  onOpenAISettings,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewScope, setViewScope] = useState<ViewScope>('current');
@@ -2031,7 +2029,6 @@ export const FloorPlan3DViewer: React.FC<FloorPlan3DViewerProps> = ({
           initialRoomName={currentRoomInfo?.name}
           onClose={() => setShowStudioModal(false)}
           onUpdateFloor={onUpdateFloor}
-          onOpenAISettings={onOpenAISettings}
           onCaptureCanvasView={captureCanvasView}
           onCaptureDepthView={captureDepthView}
           onGetModelRoot={() => sceneRefs.current?.modelRoot ?? null}
