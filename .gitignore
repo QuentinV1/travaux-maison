@@ -9,3 +9,4 @@ dist-ssr
 Thumbs.db
 firebase-debug.log
 firebase-debug.*.log
+*.tsbuildinfo
